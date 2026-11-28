@@ -1,30 +1,85 @@
-This is a Kotlin Multiplatform project targeting Android, Desktop (JVM).
+# TZX Editor
 
-* [/shared](./shared/src) is for code that will be shared across your Compose Multiplatform applications.
-  It contains several subfolders:
-  - [commonMain](./shared/src/commonMain/kotlin) is for code that’s common for all targets.
-  - Other folders are for Kotlin code that will be compiled for only the platform indicated in the folder name.
-    For example, if you want to use Apple’s CoreCrypto for the iOS part of your Kotlin app,
-    the [iosMain](./shared/src/iosMain/kotlin) folder would be the right place for such calls.
-    Similarly, if you want to edit the Desktop (JVM) specific part, the [jvmMain](./shared/src/jvmMain/kotlin)
-    folder is the appropriate location.
+**A cross-platform TZX tape file editor for the ZX Spectrum.**
 
-### Running the apps
+TZX Editor is a modern application designed to inspect, edit and manage TZX tape files while preserving the original tape data.
 
-Use the run configurations provided by the run widget in your IDE's toolbar. You can also use these commands and options:
+Developed for retrocomputing enthusiasts, ZX Spectrum users, developers and software preservation projects.
 
-- Android app: `./gradlew :androidApp:assembleDebug`
-- Desktop app:
-  - Hot reload: `./gradlew :desktopApp:hotRun --auto`
-  - Standard run: `./gradlew :desktopApp:run`
+![Version](https://img.shields.io/badge/version-1.0.0-blue)
+![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20Android-green)
+![Language](https://img.shields.io/badge/language-Kotlin-purple)
+![Framework](https://img.shields.io/badge/framework-Compose%20Multiplatform-orange)
 
-### Running tests
+## Features
 
-Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
+- Open and inspect TZX tape files.
+- View detailed block information.
+- Display ZX Spectrum header names.
+- Add new TZX blocks.
+- Delete and duplicate existing blocks.
+- Move blocks up and down.
+- Import selected blocks from other TZX files.
+- Edit pause durations.
+- Edit jump offsets.
+- Edit text descriptions and messages.
+- Edit archive information.
+- Quick Save and Save As functionality.
+- Light and dark themes.
+- Preserve the original binary data of unmodified blocks.
 
-- Android tests: `./gradlew :shared:testAndroidHostTest`
-- Desktop tests: `./gradlew :shared:jvmTest`
+## Design philosophy
 
----
+ZX TZX Editor is designed to give users full control over the internal structure of their TZX files.
 
-Learn more about [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/get-started.html)…
+The application does not automatically correct or restrict jump offsets, loops or call sequences. This allows advanced users to create, modify and experiment with complex tape structures.
+
+Unmodified blocks retain their original binary data, avoiding unnecessary changes to the source tape.
+
+## Supported platforms
+
+- Windows
+- Linux
+- Android
+
+## Download
+
+The latest available binaries can be downloaded from the [GitHub Releases](https://github.com/juanpuertolla/TZX-Editor/releases/latest) page.
+
+## Installation
+
+### Windows
+
+Download the EXE or MSI installer and follow the installation instructions.
+
+Alternatively, download the portable ZIP version, extract its contents and launch the application without installing it.
+
+### Android
+
+Download and install the APK from the Releases page.
+
+### Linux
+
+Linux support is provided through the desktop application. Prebuilt packages will be made available after further testing.
+
+## Built with
+
+- Kotlin
+- Kotlin Multiplatform
+- Compose Multiplatform
+- Android Studio
+- Gradle
+
+The application shares its core functionality and user interface across desktop and Android platforms.
+
+## Feedback
+
+Bug reports, suggestions and feature requests are welcome.
+
+Please use the [GitHub Issues](https://github.com/juanpuertolla/TZX-Editor/issues) section to report problems or suggest improvements.
+
+## Acknowledgements
+
+Dedicated to the ZX Spectrum community and everyone working to preserve the software and history of this legendary computer.
+
+**Keeping the ZX Spectrum alive, one tape at a time.**
