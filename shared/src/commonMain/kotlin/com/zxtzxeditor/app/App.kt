@@ -946,6 +946,30 @@ fun App(
                                         fontSize = 10.sp,
                                         maxLines = 1
                                     )
+
+                                    val pauseMs = when (block.id) {
+                                        0x10, 0x11, 0x14, 0x15, 0x18, 0x19, 0x20 ->
+                                            runCatching {
+                                                TzxBlockEditor.readPause(block)
+                                            }.getOrNull()
+
+                                        // 0x4B: ID + DWORD length + WORD pause.
+                                        0x4B -> if (block.rawData.size >= 7) {
+                                            (block.rawData[5].toInt() and 0xFF) or
+                                                    ((block.rawData[6].toInt() and 0xFF) shl 8)
+                                        } else null
+
+                                        else -> null
+                                    }
+
+                                    Text(
+                                        text = pauseMs?.let { "$it ms" } ?: "",
+                                        modifier = Modifier.width(60.dp),
+                                        fontSize = 10.sp,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
                                 }
                             }
                         }

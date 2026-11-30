@@ -30,7 +30,7 @@ Developed for retrocomputing enthusiasts, ZX Spectrum users, developers and soft
 
 ## Design philosophy
 
-ZX TZX Editor is designed to give users full control over the internal structure of their TZX files.
+TZX Editor is designed to give users full control over the internal structure of their TZX files.
 
 The application does not automatically correct or restrict jump offsets, loops or call sequences. This allows advanced users to create, modify and experiment with complex tape structures.
 
