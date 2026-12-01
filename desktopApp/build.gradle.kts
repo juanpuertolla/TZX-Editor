@@ -20,7 +20,7 @@ compose.desktop {
         mainClass = "com.zxtzxeditor.app.MainKt"
 
         nativeDistributions {
-            targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb, TargetFormat.Exe)
+            targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb, TargetFormat.Exe, TargetFormat.Rpm)
             packageName = "TZX Editor"
             packageVersion = "1.0.1"
             linux {
