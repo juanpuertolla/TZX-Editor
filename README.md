@@ -42,26 +42,23 @@ Unmodified blocks retain their original binary data, avoiding unnecessary change
 - Linux
 - Android
 
-## Download
+## Downloads
 
-The latest available binaries can be downloaded from the [GitHub Releases](https://github.com/juanpuertolla/TZX-Editor/releases/latest) page.
+Download the latest release from the [GitHub Releases page](https://github.com/juanpuertolla/TZX-Editor/releases/latest).
 
-## Installation
+| Platform | Architecture | Available formats         |
+|----------|--------------|---------------------------|
+| Windows  | x64          | EXE, MSI, Portable ZIP    |
+| Linux    | x64          | DEB, RPM, Portable TAR.GZ |
+| Android  |              | APK                       |
 
-### Windows
+### Linux installation
 
-Download the EXE or MSI installer and follow the installation instructions.
+- **DEB:** For Debian, Ubuntu, Kubuntu, Linux Mint and compatible distributions.
+- **RPM:** For Fedora, openSUSE and compatible distributions.
+- **Portable TAR.GZ:** Extract the archive and run the application without installation.
 
-Alternatively, download the portable ZIP version, extract its contents and launch the application without installing it.
-
-### Android
-
-Download and install the APK from the Releases page.
-
-### Linux
-
-Linux support is provided through the desktop application. Prebuilt packages will be made available after further testing.
-
+The Linux DEB package has been successfully tested on Kubuntu.
 ## Built with
 
 - Kotlin
