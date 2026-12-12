@@ -5,6 +5,14 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Dialog
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.isCtrlPressed
+import androidx.compose.ui.input.pointer.isShiftPressed
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineStart
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -64,6 +72,48 @@ fun App(
     var selectedBlock by remember {
         mutableIntStateOf(-1)
     }
+
+    var multiSelect by remember { mutableStateOf(false) }
+    var selectedBlocks by remember { mutableStateOf<Set<Int>>(emptySet()) }
+    var selectionAnchor by remember { mutableIntStateOf(-1) }
+
+    fun clearSelection() {
+        multiSelect = false
+        selectedBlocks = emptySet()
+        selectedBlock = -1
+        selectionAnchor = -1
+    }
+
+    fun startMultiSelection() {
+        if (!multiSelect) {
+            selectedBlocks = if (selectedBlock in blocks.indices)
+                setOf(selectedBlock) else emptySet()
+            selectionAnchor = selectedBlock
+            multiSelect = true
+        }
+    }
+
+    fun selectRow(index: Int, ctrl: Boolean = false, shift: Boolean = false) {
+        if (index !in blocks.indices) return
+        if (shift) {
+            startMultiSelection()
+            val anchor = selectionAnchor.takeIf { it in blocks.indices } ?: index
+            selectionAnchor = anchor
+            val range = (minOf(anchor, index)..maxOf(anchor, index)).toSet()
+            selectedBlocks = if (ctrl) selectedBlocks + range else range
+        } else if (ctrl || multiSelect) {
+            startMultiSelection()
+            selectedBlocks = if (index in selectedBlocks)
+                selectedBlocks - index else selectedBlocks + index
+            selectionAnchor = index
+        } else {
+            selectedBlock = index
+            selectionAnchor = index
+        }
+    }
+
+    val deletionSelection = if (multiSelect) selectedBlocks
+    else if (selectedBlock in blocks.indices) setOf(selectedBlock) else emptySet()
 
     var fileName by remember {
         mutableStateOf("No file opened")
@@ -156,6 +206,10 @@ fun App(
         mutableStateOf(false)
     }
 
+    var editSelectOptions by remember {
+        mutableStateOf<List<Pair<String, String>>>(emptyList())
+    }
+
     var editBlockIndex by remember {
         mutableIntStateOf(-1)
     }
@@ -204,7 +258,7 @@ fun App(
             val minor = header[9].toInt() and 0xFF
 
             blocks = parsed
-            selectedBlock = -1
+            clearSelection()
             fileName = file.name
             fileLocation = file.location
             originalHeader = header
@@ -219,15 +273,12 @@ fun App(
         }
     }
 
-    fun deleteSelectedBlock() {
-
-        if (selectedBlock !in blocks.indices) return
-
-        blocks = blocks.toMutableList().apply {
-            removeAt(selectedBlock)
-        }
-
-        selectedBlock = -1
+    fun deleteSelectedBlocks() {
+        val targets = if (multiSelect) selectedBlocks
+        else if (selectedBlock in blocks.indices) setOf(selectedBlock) else emptySet()
+        if (targets.isEmpty()) return
+        blocks = blocks.filterIndexed { index, _ -> index !in targets }
+        clearSelection()
         modified = true
     }
 
@@ -430,6 +481,16 @@ fun App(
                 )
             }
 
+            0x28 -> {
+                try {
+                    editSelectOptions = TzxBlockEditor.readSelectOptions(block)
+                        .map { it.offset.toString() to it.text }
+                } catch (e: Exception) {
+                    errorMessage = e.message ?: "Error reading Select block"
+                    return
+                }
+            }
+
             0x32 -> {
                 try {
 
@@ -537,6 +598,17 @@ fun App(
                         seconds,
                         editText
                     )
+                }
+
+                0x28 -> {
+                    val options = editSelectOptions.mapIndexed { index, (offset, text) ->
+                        val value = offset.toIntOrNull()
+                        require(value != null && value in -32768..32767) {
+                            "Invalid offset in option ${index + 1}"
+                        }
+                        TzxSelectOption(value, text)
+                    }
+                    TzxBlockFactory.createSelectBlock(options)
                 }
 
                 0x32 -> {
@@ -698,8 +770,29 @@ fun App(
     }
 
 
+    val sinclairScheme = if (darkMode) darkColorScheme(
+        primary = Color(0xFFE48689), onPrimary = Color(0xFF481015),
+        primaryContainer = Color(0xFF642329), onPrimaryContainer = Color(0xFFFFDADB),
+        secondary = Color(0xFFE4B5B6), onSecondary = Color(0xFF4A2023),
+        secondaryContainer = Color(0xFF50272A), onSecondaryContainer = Color(0xFFF5DCDD),
+        tertiary = Color(0xFFDCA4A8), onTertiary = Color(0xFF482024),
+        tertiaryContainer = Color(0xFF5A292D), onTertiaryContainer = Color(0xFFF8D9DB),
+        surfaceTint = Color(0xFFE48689), inversePrimary = Color(0xFF8C2026),
+        surfaceVariant = Color(0xFF4D3D3E), onSurfaceVariant = Color(0xFFDEC4C5)
+    ) else lightColorScheme(
+        primary = Color(0xFF8C2026), onPrimary = Color.White,
+        primaryContainer = Color(0xFFFFDADB), onPrimaryContainer = Color(0xFF481015),
+        secondary = Color(0xFF85464A), onSecondary = Color.White,
+        secondaryContainer = Color(0xFFF1D9DA), onSecondaryContainer = Color(0xFF4A2023),
+        tertiary = Color(0xFF88484D), onTertiary = Color.White,
+        tertiaryContainer = Color(0xFFF4DADB), onTertiaryContainer = Color(0xFF482024),
+        surfaceTint = Color(0xFF8C2026), inversePrimary = Color(0xFFE48689),
+        surfaceVariant = Color(0xFFF0E2E2), onSurfaceVariant = Color(0xFF4D3D3E),
+        background = Color.White, surface = Color.White
+    )
+
     MaterialTheme(
-        colorScheme = if (darkMode) darkColorScheme() else lightColorScheme(),
+        colorScheme = sinclairScheme,
         typography = Typography(
             headlineMedium = MaterialTheme.typography.headlineMedium.copy(
                 fontSize = 19.sp
@@ -797,25 +890,39 @@ fun App(
                     onUp = { moveSelectedBlock(-1) },
                     onDown = { moveSelectedBlock(1) },
                     hasFile = originalHeader != null,
-                    hasSelection = selectedBlock in blocks.indices,
+                    hasSelection = !multiSelect && selectedBlock in blocks.indices,
+                    canDelete = deletionSelection.isNotEmpty(),
+                    canInsert = originalHeader != null && !multiSelect,
 
-                    canEdit = selectedBlock in blocks.indices &&
+                    canEdit = !multiSelect && selectedBlock in blocks.indices &&
                             TzxBlockEditor.canEdit(
                                 blocks[selectedBlock].id
                             ),
 
-                    canUp = selectedBlock > 0,
-                    canDown = selectedBlock in blocks.indices &&
+                    canUp = !multiSelect && selectedBlock > 0,
+                    canDown = !multiSelect && selectedBlock in blocks.indices &&
                             selectedBlock < blocks.lastIndex
                 )
 
 
                 Spacer(Modifier.height(6.dp))
 
-                Text(
-                    "File blocks",
-                    style = MaterialTheme.typography.titleMedium
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    Text("File blocks", style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f))
+                    if (multiSelect) {
+                        TextButton(onClick = { selectedBlocks = blocks.indices.toSet() }) { Text("All") }
+                        TextButton(onClick = { selectedBlocks = emptySet(); selectionAnchor = -1 }) { Text("None") }
+                        TextButton(onClick = { clearSelection() }) { Text("Done") }
+                    } else {
+                        TextButton(onClick = { startMultiSelection() }, enabled = blocks.isNotEmpty()) {
+                            Text("Select multiple")
+                        }
+                    }
+                }
 
                 Spacer(Modifier.height(4.dp))
 
@@ -843,7 +950,7 @@ fun App(
 
                         itemsIndexed(blocks) { index, block ->
 
-                            val selected = index == selectedBlock
+                            val selected = if (multiSelect) index in selectedBlocks else index == selectedBlock
 
                             Surface(
                                 color = if (selected)
@@ -855,21 +962,41 @@ fun App(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .pointerInput(index, block.id) {
-                                        detectTapGestures(
-                                            onTap = {
-                                                selectedBlock = index
-                                            },
-                                            onDoubleTap = {
-
-                                                selectedBlock = index
-
-                                                if (TzxBlockEditor.canEdit(block.id)) {
-
-                                                    openEditDialog(index)
+                                        coroutineScope {
+                                            var ctrl = false
+                                            var shift = false
+                                            launch(start = CoroutineStart.UNDISPATCHED) {
+                                                awaitPointerEventScope {
+                                                    while (true) {
+                                                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                                                        if (event.changes.any { it.pressed && !it.previousPressed }) {
+                                                            ctrl = event.keyboardModifiers.isCtrlPressed
+                                                            shift = event.keyboardModifiers.isShiftPressed
+                                                        }
+                                                    }
                                                 }
                                             }
-
-                                        )
+                                            detectTapGestures(
+                                                onTap = { selectRow(index, ctrl, shift) },
+                                                onLongPress = {
+                                                    if (multiSelect) selectRow(index)
+                                                    else {
+                                                        startMultiSelection()
+                                                        selectedBlocks = selectedBlocks + index
+                                                        selectionAnchor = index
+                                                    }
+                                                },
+                                                onDoubleTap = {
+                                                    if (multiSelect || ctrl || shift) {
+                                                        selectRow(index, ctrl, shift)
+                                                    } else {
+                                                        selectedBlock = index
+                                                        selectionAnchor = index
+                                                        if (TzxBlockEditor.canEdit(block.id)) openEditDialog(index)
+                                                    }
+                                                }
+                                            )
+                                        }
                                     }
 
                             ) {
@@ -889,6 +1016,10 @@ fun App(
                                         androidx.compose.ui.Alignment.CenterVertically
                                 ) {
 
+                                    if (multiSelect) {
+                                        Checkbox(checked = selected, onCheckedChange = null,
+                                            modifier = Modifier.size(24.dp))
+                                    }
                                     Text(
                                         "${index + 1}.",
                                         fontSize = 11.sp
@@ -983,7 +1114,9 @@ fun App(
 
                 Spacer(Modifier.height(4.dp))
 
-                if (selectedBlock in blocks.indices) {
+                if (multiSelect) {
+                    Text("Selected blocks: ${selectedBlocks.size}")
+                } else if (selectedBlock in blocks.indices) {
 
                     val block = blocks[selectedBlock]
 
@@ -1141,6 +1274,44 @@ fun App(
                                         maxLines = 4,
                                         modifier = Modifier.fillMaxWidth()
                                     )
+                                }
+
+                                0x28 -> {
+                                    Text("Selection options: ${editSelectOptions.size}")
+                                    Text("Relative offset: -32768 to 32767", style = MaterialTheme.typography.bodySmall)
+                                    editSelectOptions.forEachIndexed { index, option ->
+                                        Text("Option ${index + 1}")
+                                        OutlinedTextField(
+                                            value = option.first,
+                                            onValueChange = { value ->
+                                                editSelectOptions = editSelectOptions.toMutableList().apply {
+                                                    this[index] = value to this[index].second
+                                                }
+                                            },
+                                            label = { Text("Relative offset") },
+                                            singleLine = true,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        OutlinedTextField(
+                                            value = option.second,
+                                            onValueChange = { value ->
+                                                editSelectOptions = editSelectOptions.toMutableList().apply {
+                                                    this[index] = this[index].first to value
+                                                }
+                                            },
+                                            label = { Text("Option text") },
+                                            supportingText = { Text("Maximum 255 bytes of text") },
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        TextButton(onClick = {
+                                            editSelectOptions = editSelectOptions.filterIndexed { i, _ -> i != index }
+                                        }) { Text("Remove option") }
+                                        HorizontalDivider()
+                                    }
+                                    Button(
+                                        enabled = editSelectOptions.size < 255,
+                                        onClick = { editSelectOptions = editSelectOptions + ("1" to "") }
+                                    ) { Text("Add option") }
                                 }
 
                                 0x32 -> {
@@ -1884,18 +2055,19 @@ fun App(
                         confirmDelete = false
                     },
                     title = {
-                        Text("Delete block")
+                        Text(if (deletionSelection.size == 1) "Delete block" else "Delete blocks")
                     },
                     text = {
                         Text(
-                            "Do you want to delete block " +
-                                    "${selectedBlock + 1}?"
+                            if (deletionSelection.size == 1)
+                                "Do you want to delete block ${deletionSelection.first() + 1}?"
+                            else "Do you want to delete ${deletionSelection.size} selected blocks?"
                         )
                     },
                     confirmButton = {
                         TextButton(
                             onClick = {
-                                deleteSelectedBlock()
+                                deleteSelectedBlocks()
                                 confirmDelete = false
                             }
                         ) {
@@ -1981,6 +2153,8 @@ fun CompactButtons(
     onDown: () -> Unit,
     hasFile: Boolean,
     hasSelection: Boolean,
+    canDelete: Boolean = hasSelection,
+    canInsert: Boolean = hasFile,
     canEdit: Boolean,
     canUp: Boolean,
     canDown: Boolean
@@ -1999,6 +2173,11 @@ fun CompactButtons(
             Button(
                 onClick = action,
                 enabled = enabled,
+                shape = RoundedCornerShape(6.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFB52B32),
+                    contentColor = Color.White
+                ),
                 contentPadding = PaddingValues(
                     horizontal = 8.dp,
                     vertical = 2.dp
@@ -2017,11 +2196,11 @@ fun CompactButtons(
         compactButton("Open", action = onOpen)
         compactButton("Save", hasFile, onSave)
         compactButton("Save as", hasFile, onSaveAs)
-        compactButton("Add", hasFile, onAdd)
-        compactButton("Delete", hasSelection, onDelete)
+        compactButton("Add", canInsert, onAdd)
+        compactButton("Delete", canDelete, onDelete)
         compactButton("Duplicate", hasSelection, onDuplicate)
         compactButton("Edit", canEdit, onEdit)
-        compactButton("Import", hasFile, onImport)
+        compactButton("Import", canInsert, onImport)
         compactButton("Move up", canUp, onUp)
         compactButton("Move down", canDown, onDown)
     }

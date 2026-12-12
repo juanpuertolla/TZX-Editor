@@ -137,11 +137,36 @@ object TzxBlockEditor {
 
         return readUnsigned16(block.rawData, offset)
     }
+    fun readSelectOptions(block: TzxBlock): List<TzxSelectOption> {
+        val data = block.rawData
+        require(block.id == 0x28 && data.size >= 4 && data[0].toInt() == 0x28) {
+            "Invalid Select block"
+        }
+        require(readUnsigned16(data, 1) == data.size - 3) {
+            "Invalid Select block length"
+        }
+        val count = data[3].toInt() and 0xFF
+        var pos = 4
+        val options = List(count) {
+            require(data.size - pos >= 3) { "Incomplete Select option" }
+            val offset = readSigned16(data, pos)
+            val length = data[pos + 2].toInt() and 0xFF
+            pos += 3
+            require(data.size - pos >= length) { "Incomplete Select option text" }
+            val text = readText(data.copyOfRange(pos, pos + length), 0)
+            pos += length
+            TzxSelectOption(offset, text)
+        }
+        require(pos == data.size) { "Unexpected bytes in Select block" }
+        return options
+    }
+
     fun canEdit(blockId: Int): Boolean {
 
         return supportsPause(blockId) ||
                 blockId in listOf(
             0x23,
+            0x28,
             0x30,
             0x31,
             0x32
