@@ -37,6 +37,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import tzxeditor.shared.generated.resources.Res
 
 
 @Composable
@@ -62,7 +63,9 @@ fun App(
         onResult: (Result<Unit>) -> Unit
     ) -> Unit = { _, name, data, callback ->
         onSaveTzx(name, data, callback)
-    }
+    },
+    externalOpenRequest: Result<TzxOpenedFile>? = null,
+    onExternalOpenRequestHandled: () -> Unit = {}
 ) {
 
     var blocks by remember {
@@ -132,6 +135,10 @@ fun App(
 
     var modified by remember {
         mutableStateOf(false)
+    }
+
+    var pendingOpenFile by remember {
+        mutableStateOf<TzxOpenedFile?>(null)
     }
 
     var showAddDialog by remember {
@@ -270,6 +277,29 @@ fun App(
         } catch (e: Exception) {
             errorMessage = e.message
                 ?: "Error opening the TZX file"
+        }
+    }
+
+    fun requestOpenFile(file: TzxOpenedFile) {
+        if (pendingOpenFile != null) return
+
+        if (modified) {
+            pendingOpenFile = file
+        } else {
+            loadFile(file)
+        }
+    }
+
+    // Desktop drag & drop uses the same opening flow as the Open button.
+    LaunchedEffect(externalOpenRequest) {
+        externalOpenRequest?.let { request ->
+            onExternalOpenRequestHandled()
+            request.fold(
+                onSuccess = { file -> requestOpenFile(file) },
+                onFailure = { error ->
+                    errorMessage = error.message ?: "Error opening the TZX file"
+                }
+            )
         }
     }
 
@@ -836,8 +866,16 @@ fun App(
                         "TZX Editor",
                         style = MaterialTheme.typography.headlineMedium
                     )
-                    TextButton(onClick = { manualDarkMode = !darkMode }) {
-                        Text(if (darkMode) "☀ Light mode" else "☾ Dark mode")
+                    Row(
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = { manualDarkMode = !darkMode }) {
+                            Text(if (darkMode) "☀ Light mode" else "☾ Dark mode")
+                        }
+
+                        TzxHelpButton(version = "1.1.0") {
+                            Res.readBytes("files/README.md").decodeToString()
+                        }
                     }
                 }
 
@@ -857,7 +895,7 @@ fun App(
 
                 CompactButtons(
                     onOpen = {
-                        onOpenTzx { file -> loadFile(file) }
+                        onOpenTzx { file -> requestOpenFile(file) }
                     },
                     onSave = { saveFile(saveAs = false) },
                     onSaveAs = { saveFile(saveAs = true) },
@@ -907,19 +945,45 @@ fun App(
 
                 Spacer(Modifier.height(6.dp))
 
+                Text(
+                    "File blocks",
+                    style = MaterialTheme.typography.titleMedium
+                )
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                 ) {
-                    Text("File blocks", style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f))
                     if (multiSelect) {
-                        TextButton(onClick = { selectedBlocks = blocks.indices.toSet() }) { Text("All") }
-                        TextButton(onClick = { selectedBlocks = emptySet(); selectionAnchor = -1 }) { Text("None") }
-                        TextButton(onClick = { clearSelection() }) { Text("Done") }
+                        TextButton(
+                            onClick = {
+                                selectedBlocks = blocks.indices.toSet()
+                            }
+                        ) {
+                            Text("All", fontSize = 14.sp)
+                        }
+
+                        TextButton(
+                            onClick = {
+                                selectedBlocks = emptySet()
+                                selectionAnchor = -1
+                            }
+                        ) {
+                            Text("None", fontSize = 14.sp)
+                        }
+
+                        TextButton(
+                            onClick = { clearSelection() }
+                        ) {
+                            Text("Done", fontSize = 14.sp)
+                        }
                     } else {
-                        TextButton(onClick = { startMultiSelection() }, enabled = blocks.isNotEmpty()) {
-                            Text("Select multiple")
+                        TextButton(
+                            onClick = { startMultiSelection() },
+                            enabled = blocks.isNotEmpty()
+                        ) {
+                            Text("Select multiple", fontSize = 14.sp)
                         }
                     }
                 }
@@ -1931,27 +1995,20 @@ fun App(
 
                             Spacer(Modifier.height(8.dp))
 
-                            Row(
-                                horizontalArrangement =
-                                    Arrangement.spacedBy(8.dp)
+                            val allSelected = importBlocks.isNotEmpty() &&
+                                    selectedImportBlocks.size == importBlocks.size
+
+                            TextButton(
+                                onClick = {
+                                    selectedImportBlocks = if (allSelected) {
+                                        emptySet()
+                                    } else {
+                                        importBlocks.indices.toSet()
+                                    }
+                                },
+                                enabled = importBlocks.isNotEmpty()
                             ) {
-
-                                TextButton(
-                                    onClick = {
-                                        selectedImportBlocks =
-                                            importBlocks.indices.toSet()
-                                    }
-                                ) {
-                                    Text("All")
-                                }
-
-                                TextButton(
-                                    onClick = {
-                                        selectedImportBlocks = emptySet()
-                                    }
-                                ) {
-                                    Text("None")
-                                }
+                                Text(if (allSelected) "Deselect all" else "Select all")
                             }
 
                             Spacer(Modifier.height(8.dp))
@@ -2047,6 +2104,32 @@ fun App(
                 )
             }
 
+
+            pendingOpenFile?.let { file ->
+                AlertDialog(
+                    onDismissRequest = { pendingOpenFile = null },
+                    title = { Text("Unsaved changes") },
+                    text = {
+                        Text(
+                            "There are unsaved changes in the current file. " +
+                                "Discard them and open ${file.name}?"
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            pendingOpenFile = null
+                            loadFile(file)
+                        }) {
+                            Text("Discard and open")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { pendingOpenFile = null }) {
+                            Text("Cancel")
+                        }
+                    }
+                )
+            }
 
             if (confirmDelete) {
 

@@ -22,7 +22,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb, TargetFormat.Exe, TargetFormat.Rpm)
             packageName = "TZX Editor"
-            packageVersion = "1.0.2"
+            packageVersion = "1.1.0"
             linux {
                 iconFile.set(
                     project.file("src/main/resources/icon.png")

@@ -6,10 +6,18 @@ TZX Editor is a modern application designed to inspect, edit and manage TZX tape
 
 Developed for retrocomputing enthusiasts, ZX Spectrum users, developers and software preservation projects.
 
-![Version](https://img.shields.io/badge/version-1.0.0-blue)
+![Version](https://img.shields.io/badge/version-1.1.0-blue)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20Android-green)
 ![Language](https://img.shields.io/badge/language-Kotlin-purple)
 ![Framework](https://img.shields.io/badge/framework-Compose%20Multiplatform-orange)
+
+### What's new in v1.1.0
+
+- Desktop drag-and-drop support for TZX files (Ctrl + Drag).
+- Unsaved changes confirmation before opening another file.
+- Select/Deselect all blocks when importing.
+- Integrated Help dialog with offline README, About and GitHub tabs.
+- Improved multiple block selection controls.
 
 ## Features
 
